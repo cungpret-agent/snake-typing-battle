@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Snake Typing Battle — Built for POIDH bounty #1573</title>
+<meta name="description" content="A kid-friendly typing game: type the letters and words to zap the snakes before they reach you! Built for POIDH bounty #1573.">
+<meta property="og:title" content="Snake Typing Battle — Built for POIDH bounty #1573">
+<meta property="og:description" content="A kid-friendly typing game: type the letters and words to zap the snakes before they reach you! Built for POIDH bounty #1573.">
+<meta property="og:image" content="og.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Snake Typing Battle — Built for POIDH bounty #1573">
+<meta name="twitter:description" content="A kid-friendly typing game: type the letters and words to zap the snakes before they reach you! Built for POIDH bounty #1573.">
+<meta name="twitter:image" content="og.png">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Comic Sans MS", "Chalkboard SE", "Segoe UI", system-ui, sans-serif;
+    background: linear-gradient(180deg, #87CEEB 0%, #B3E5FC 55%, #C8E6C9 100%);
+    color: #1b3a2a;
+    display: flex; flex-direction: column; align-items: center;
+    min-height: 100vh; overflow-x: hidden;
+    -webkit-user-select: none; user-select: none;
+  }
+  header {
+    width: 100%; text-align: center; padding: 10px 8px 4px;
+  }
+  header h1 {
+    font-size: clamp(26px, 5vw, 44px); color: #2E7D32;
+    text-shadow: 2px 2px 0 #fff, -1px -1px 0 #fff;
+    letter-spacing: 1px;
+  }
+  .bounty-banner {
+    display: inline-block; margin-top: 4px; padding: 4px 14px;
+    background: #FFD54F; border: 3px solid #FF8F00; border-radius: 999px;
+    font-size: clamp(12px, 2.4vw, 16px); font-weight: bold; color: #5D4037;
+    box-shadow: 0 2px 0 rgba(0,0,0,.15);
+  }
+  #hud {
+    width: min(980px, 96vw); display: flex; justify-content: space-between;
+    align-items: center; gap: 8px; padding: 8px 4px; flex-wrap: wrap;
+  }
+  .hud-box {
+    background: rgba(255,255,255,.85); border: 3px solid #66BB6A; border-radius: 14px;
+    padding: 4px 14px; font-size: clamp(15px, 3vw, 22px); font-weight: bold;
+    min-width: 110px; text-align: center;
+  }
+  .hud-box .label { font-size: .55em; display: block; color: #558B2F; text-transform: uppercase; letter-spacing: 1px; }
+  #hearts { font-size: clamp(16px, 3.4vw, 24px); letter-spacing: 2px; }
+  #progressWrap {
+    width: min(980px, 96vw); height: 18px; background: rgba(255,255,255,.7);
+    border: 3px solid #66BB6A; border-radius: 999px; overflow: hidden; margin-bottom: 8px;
+  }
+  #progressBar {
+    height: 100%; width: 0%; background: linear-gradient(90deg, #FFCA28, #FF7043);
+    transition: width .3s ease;
+  }
+  #stage {
+    position: relative; width: min(980px, 96vw);
+    border: 5px solid #43A047; border-radius: 20px; overflow: hidden;
+    box-shadow: 0 10px 30px rgba(0,0,0,.2); background: #E8F5E9;
+  }
+  canvas { display: block; width: 100%; height: auto; }
+  .overlay {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    background: rgba(255, 248, 225, .92); padding: 20px; z-index: 5;
+  }
+  .overlay h2 { font-size: clamp(28px, 6vw, 48px); color: #2E7D32; margin-bottom: 10px; }
+  .overlay p { font-size: clamp(15px, 3vw, 21px); max-width: 560px; line-height: 1.45; margin-bottom: 8px; }
+  .big-btn {
+    font-family: inherit; font-size: clamp(20px, 4vw, 28px); font-weight: bold;
+    background: #66BB6A; color: #fff; border: 4px solid #2E7D32; border-radius: 999px;
+    padding: 12px 42px; cursor: pointer; margin-top: 12px;
+    box-shadow: 0 5px 0 #2E7D32; transition: transform .08s ease;
+  }
+  .big-btn:hover { transform: scale(1.05); }
+  .big-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #2E7D32; }
+  #typePrompt {
+    width: min(980px, 96vw); text-align: center; padding: 10px 6px 2px;
+    font-size: clamp(18px, 4vw, 30px); font-weight: bold; min-height: 1.5em;
+  }
+  #typePrompt .todo { color: #EF6C00; }
+  #typePrompt .done { color: #B0BEC5; text-decoration: line-through; }
+  #typePrompt .next { color: #fff; background: #EF6C00; border-radius: 6px; padding: 0 6px; }
+  footer { padding: 12px; font-size: 14px; color: #33691E; text-align: center; }
+  #kb { position: absolute; opacity: 0; pointer-events: none; left: -9999px; }
+  .hidden { display: none !important; }
+  @keyframes shakeAnim { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+  .shake { animation: shakeAnim .18s ease 2; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🐍 Snake Typing Battle ⌨️</h1>
+  <div class="bounty-banner">Built for POIDH bounty #1573</div>
+</header>
+
+<div id="hud">
+  <div class="hud-box"><span class="label">Score</span><span id="score">0</span></div>
+  <div class="hud-box"><span class="label">Level</span><span id="level">1</span></div>
+  <div class="hud-box"><span class="label">Lives</span><span id="hearts">❤️❤️❤️</span></div>
+  <div class="hud-box"><span class="label">Snakes zapped</span><span id="zapped">0</span></div>
+</div>
+<div id="progressWrap"><div id="progressBar"></div></div>
+
+<div id="stage">
+  <canvas id="game" width="980" height="520"></canvas>
+
+  <div class="overlay" id="startScreen">
+    <h2>Ready to type?</h2>
+    <p>Silly snakes are sliding toward you! Each snake carries a <b>letter</b> or a <b>word</b>.</p>
+    <p>Type it on your keyboard to zap the snake before it reaches you. Zap 5 snakes to reach the next level — the words get longer and the snakes get faster!</p>
+    <p>💡 Best played with a real keyboard.</p>
+    <button class="big-btn" id="startBtn">▶ Start Game</button>
+  </div>
+
+  <div class="overlay hidden" id="overScreen">
+    <h2>Game Over!</h2>
+    <p id="finalScore">You scored 0 points!</p>
+    <p id="finalLevel">You reached level 1.</p>
+    <p id="finalMsg">Great typing!</p>
+    <button class="big-btn" id="againBtn">↻ Play Again</button>
+  </div>
+</div>
+
+<div id="typePrompt">Press <b>Start</b> to play!</div>
+<footer>Type the glowing snake's word to zap it. Don't let snakes reach you — you have 3 hearts! ❤️</footer>
+
+<input id="kb" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-hidden="true">
+
+<script>
+"use strict";
+
+// ---------- Word banks by difficulty ----------
+var HOME_ROW = ["a","s","d","f","j","k","l"];
+var ALL_LETTERS = "abcdefghijklmnopqrstuvwxyz".split("");
+var WORDS_2 = ["go","up","we","me","hi","be","do","so","no","it","is","at","on","in","am","an","by","my","to","ox"];
+var WORDS_3 = ["cat","dog","sun","fun","run","big","red","cup","egg","hat","box","pig","cow","bee","ant","bus","map","jam","net","zoo"];
+var WORDS_45 = ["fish","bird","frog","lion","bear","cake","star","moon","tree","book","ball","kite","duck","wolf","crab","jump","swim","play","sing","read","draw","apple","happy","sunny","puppy","kitten","tiger","zebra","panda","ocean"];
+var WORDS_LONG = ["banana","orange","monkey","rabbit","turtle","flower","rainbow","cookie","rocket","dragon","castle","pirate","wizard","jungle","giraffe","elephant","butterfly","dinosaur","chocolate","adventure"];
+var PHRASES = ["i can type","good job","well done","super star","keep going","you did it","great work","fast fingers","snake battle","type like a pro","never give up","typing hero"];
+
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+function wordForLevel(level) {
+  if (level <= 1) {
+    // Level 1: single letters, home row first, then all letters
+    return Math.random() < 0.6 ? pick(HOME_ROW) : pick(ALL_LETTERS);
+  } else if (level === 2) {
+    return Math.random() < 0.5 ? pick(WORDS_2) : pick(HOME_ROW);
+  } else if (level === 3) {
+    return pick(WORDS_3);
+  } else if (level === 4) {
+    return pick(WORDS_45);
+  } else if (level === 5) {
+    return Math.random() < 0.5 ? pick(WORDS_45) : pick(WORDS_LONG);
+  } else if (level === 6) {
+    return pick(WORDS_LONG);
+  } else {
+    return Math.random() < 0.5 ? pick(WORDS_LONG) : pick(PHRASES);
+  }
+}
+
+// ---------- Game state ----------
+var canvas = document.getElementById("game");
+var ctx = canvas.getContext("2d");
+var W = canvas.width, H = canvas.height;
+
+var state = "start"; // start | playing | over
+var score = 0, lives = 3, level = 1, zapped = 0, zappedThisLevel = 0;
+var snakes = [], particles = [], projectiles = [];
+var spawnTimer = 0, lastTime = 0, shakeT = 0;
+var SNAKES_PER_LEVEL = 5;
+var PLAYER_X = 78;
+
+var SNAKE_COLORS = [
+  ["#66BB6A","#43A047"], ["#FFA726","#FB8C00"], ["#42A5F5","#1E88E5"],
+  ["#AB47BC","#8E24AA"], ["#EF5350","#E53935"], ["#26A69A","#00897B"],
+  ["#EC407A","#D81B60"], ["#FFCA28","#FFB300"]
+];
+
+// ---------- Sound (tiny beeps, safe if blocked) ----------
+var audioCtx = null;
+function beep(freq, dur, type) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.12, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch (e) { /* sound is optional */ }
+}
+
+// ---------- Spawning ----------
+function spawnSnake() {
+  var word = wordForLevel(level);
+  var laneY = 70 + Math.random() * (H - 150);
+  var baseSpeed = 26 + level * 7; // px per second, grows each level
+  var speed = baseSpeed * (0.85 + Math.random() * 0.4);
+  var colors = pick(SNAKE_COLORS);
+  snakes.push({
+    x: W + 60, y: laneY, word: word, typed: 0,
+    speed: speed, color: colors[0], dark: colors[1],
+    phase: Math.random() * Math.PI * 2, flash: 0, dead: false
+  });
+}
+
+function targetSnake() {
+  var best = null;
+  for (var i = 0; i < snakes.length; i++) {
+    var s = snakes[i];
+    if (s.dead) continue;
+    if (!best || s.x < best.x) best = s;
+  }
+  return best;
+}
+
+// ---------- Input ----------
+function handleChar(raw) {
+  if (state !== "playing") return;
+  if (!raw) return;
+  var ch = raw.toLowerCase();
+  if (!/^[a-z ]$/.test(ch)) return; // ignore non-character keys
+  var t = targetSnake();
+  if (!t) return;
+  var expected = t.word.charAt(t.typed);
+  if (ch === expected) {
+    t.typed++;
+    t.flash = 0.15;
+    score += 10;
+    beep(520 + t.typed * 40, 0.08, "triangle");
+    // little star flies from player to snake
+    projectiles.push({ x: PLAYER_X + 18, y: H / 2, tx: t.x, ty: t.y, t: 0 });
+    if (t.typed >= t.word.length) {
+      zapSnake(t);
+    }
+  } else {
+    // gentle oops: shake the prompt, no score penalty (kid friendly)
+    var p = document.getElementById("typePrompt");
+    p.classList.remove("shake"); void p.offsetWidth; p.classList.add("shake");
+    beep(180, 0.09, "sine");
+  }
+  updatePrompt();
+}
+
+function zapSnake(s) {
+  s.dead = true;
+  zapped++; zappedThisLevel++;
+  score += 25 + s.word.length * 5;
+  beep(880, 0.15, "triangle");
+  setTimeout(function(){ beep(1174, 0.18, "triangle"); }, 70);
+  for (var i = 0; i < 22; i++) {
+    particles.push({
+      x: s.x, y: s.y,
+      vx: (Math.random() - 0.5) * 260, vy: (Math.random() - 0.5) * 260 - 60,
+      life: 0.7 + Math.random() * 0.4, maxLife: 1.1,
+      color: pick(["#FFD54F","#FF7043","#66BB6A","#42A5F5","#EC407A"]),
+      size: 4 + Math.random() * 6, star: Math.random() < 0.5
+    });
+  }
+  if (zappedThisLevel >= SNAKES_PER_LEVEL) {
+    level++; zappedThisLevel = 0;
+    beep(659, 0.12, "triangle");
+    setTimeout(function(){ beep(784, 0.12, "triangle"); }, 110);
+    setTimeout(function(){ beep(1046, 0.22, "triangle"); }, 220);
+  }
+}
+
+var kb = document.getElementById("kb");
+kb.addEventListener("input", function () {
+  var v = kb.value;
+  if (v.length) { handleChar(v.charAt(v.length - 1)); kb.value = ""; }
+});
+document.addEventListener("keydown", function (e) {
+  if (e.target === kb) return; // the input event handles these
+  if (e.key === "Enter" && state !== "playing") { startGame(); return; }
+  if (e.key && e.key.length === 1) handleChar(e.key);
+  // all other keys (arrows, shift, backspace, etc.) are ignored
+});
+document.getElementById("stage").addEventListener("click", function () {
+  if (state === "playing") kb.focus();
+});
+
+// ---------- HUD ----------
+function updateHUD() {
+  document.getElementById("score").textContent = score;
+  document.getElementById("level").textContent = level;
+  document.getElementById("zapped").textContent = zapped;
+  var hearts = "";
+  for (var i = 0; i < 3; i++) hearts += (i < lives ? "❤️" : "🤍");
+  document.getElementById("hearts").textContent = hearts;
+  document.getElementById("progressBar").style.width =
+    Math.min(100, (zappedThisLevel / SNAKES_PER_LEVEL) * 100) + "%";
+}
+
+function updatePrompt() {
+  var el = document.getElementById("typePrompt");
+  if (state !== "playing") return;
+  var t = targetSnake();
+  if (!t) { el.textContent = "Get ready… a snake is coming!"; return; }
+  var html = "Type: ";
+  for (var i = 0; i < t.word.length; i++) {
+    var c = t.word.charAt(i) === " " ? "␣" : t.word.charAt(i);
+    if (i < t.typed) html += '<span class="done">' + c + "</span>";
+    else if (i === t.typed) html += '<span class="next">' + c + "</span>";
+    else html += '<span class="todo">' + c + "</span>";
+  }
+  el.innerHTML = html;
+}
+
+// ---------- Drawing ----------
+function drawBackground() {
+  var g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, "#B3E5FC"); g.addColorStop(0.65, "#E1F5FE"); g.addColorStop(1, "#C5E1A5");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // sun
+  ctx.fillStyle = "#FFEE58";
+  ctx.beginPath(); ctx.arc(W - 70, 60, 34, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#FBC02D"; ctx.lineWidth = 4; ctx.stroke();
+  // clouds
+  ctx.fillStyle = "rgba(255,255,255,0.9)";
+  cloud(150, 55); cloud(430, 38); cloud(700, 70);
+  // ground
+  ctx.fillStyle = "#AED581"; ctx.fillRect(0, H - 46, W, 46);
+  ctx.fillStyle = "#9CCC65";
+  for (var x = 8; x < W; x += 42) {
+    ctx.beginPath(); ctx.arc(x, H - 44, 12, Math.PI, 0); ctx.fill();
+  }
+  // danger line near player
+  ctx.strokeStyle = "rgba(239,83,80,0.55)"; ctx.lineWidth = 4; ctx.setLineDash([10, 8]);
+  ctx.beginPath(); ctx.moveTo(PLAYER_X + 34, 10); ctx.lineTo(PLAYER_X + 34, H - 10); ctx.stroke();
+  ctx.setLineDash([]);
+}
+function cloud(x, y) {
+  ctx.beginPath();
+  ctx.arc(x, y, 20, 0, Math.PI * 2);
+  ctx.arc(x + 24, y - 6, 26, 0, Math.PI * 2);
+  ctx.arc(x + 50, y, 20, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawPlayer() {
+  var x = PLAYER_X, y = H / 2;
+  // little hero kid with a star wand
+  ctx.fillStyle = "#FFCC80"; // face
+  ctx.beginPath(); ctx.arc(x, y - 26, 17, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#6D4C41"; // hair
+  ctx.beginPath(); ctx.arc(x, y - 33, 17, Math.PI, 0); ctx.fill();
+  ctx.fillStyle = "#263238"; // eyes
+  ctx.beginPath(); ctx.arc(x + 5, y - 27, 2.4, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + 13, y - 27, 2.4, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#263238"; ctx.lineWidth = 2; // smile
+  ctx.beginPath(); ctx.arc(x + 9, y - 20, 6, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+  ctx.fillStyle = "#42A5F5"; // body
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x - 15, y - 10, 32, 40, 9); else ctx.rect(x - 15, y - 10, 32, 40);
+  ctx.fill();
+  ctx.strokeStyle = "#FFCA28"; ctx.lineWidth = 4; // wand
+  ctx.beginPath(); ctx.moveTo(x + 16, y + 8); ctx.lineTo(x + 34, y - 12); ctx.stroke();
+  drawStar(x + 38, y - 16, 9, "#FFD54F");
+}
+
+function drawStar(cx, cy, r, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (var i = 0; i < 10; i++) {
+    var rad = i % 2 === 0 ? r : r * 0.45;
+    var a = (Math.PI / 5) * i - Math.PI / 2;
+    var px = cx + Math.cos(a) * rad, py = cy + Math.sin(a) * rad;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath(); ctx.fill();
+}
+
+function drawSnake(s, isTarget, now) {
+  var segs = 7, segGap = 17;
+  var pts = [];
+  for (var i = 0; i < segs; i++) {
+    var px = s.x + i * segGap;
+    var py = s.y + Math.sin(now * 0.006 + s.phase + i * 0.9) * 9;
+    pts.push({ x: px, y: py });
+  }
+  // body (tail to head so head draws on top)
+  for (var j = segs - 1; j >= 1; j--) {
+    var r = 13 - j * 0.9;
+    ctx.fillStyle = j % 2 ? s.color : s.dark;
+    ctx.beginPath(); ctx.arc(pts[j].x, pts[j].y, Math.max(r, 5), 0, Math.PI * 2); ctx.fill();
+  }
+  // head
+  var hx = pts[0].x, hy = pts[0].y;
+  ctx.fillStyle = s.flash > 0 ? "#FFF9C4" : s.color;
+  ctx.beginPath(); ctx.arc(hx, hy, 16, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = s.dark; ctx.lineWidth = 2.5; ctx.stroke();
+  // eyes (looking toward player = left)
+  ctx.fillStyle = "#fff";
+  ctx.beginPath(); ctx.arc(hx - 6, hy - 5, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(hx + 4, hy - 5, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#263238";
+  ctx.beginPath(); ctx.arc(hx - 8, hy - 5, 2.6, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(hx + 2, hy - 5, 2.6, 0, Math.PI * 2); ctx.fill();
+  // tongue
+  ctx.strokeStyle = "#E53935"; ctx.lineWidth = 2.5;
+  var flick = Math.sin(now * 0.01 + s.phase) > 0.3 ? 9 : 4;
+  ctx.beginPath();
+  ctx.moveTo(hx - 15, hy + 4); ctx.lineTo(hx - 15 - flick, hy + 4);
+  ctx.moveTo(hx - 15 - flick, hy + 4); ctx.lineTo(hx - 19 - flick, hy);
+  ctx.moveTo(hx - 15 - flick, hy + 4); ctx.lineTo(hx - 19 - flick, hy + 8);
+  ctx.stroke();
+  // target ring
+  if (isTarget) {
+    ctx.strokeStyle = "#EF6C00"; ctx.lineWidth = 4;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath(); ctx.arc(hx, hy, 26 + Math.sin(now * 0.008) * 3, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  // word bubble
+  var label = s.word;
+  ctx.font = "bold 22px 'Comic Sans MS', 'Segoe UI', sans-serif";
+  var tw = ctx.measureText(label).width;
+  var bw = tw + 22, bh = 36, bx = hx - bw / 2, by = hy - 66;
+  ctx.fillStyle = isTarget ? "#FFF3E0" : "rgba(255,255,255,0.92)";
+  ctx.strokeStyle = isTarget ? "#EF6C00" : "#90A4AE"; ctx.lineWidth = 3;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 12); else ctx.rect(bx, by, bw, bh);
+  ctx.fill(); ctx.stroke();
+  // bubble tail
+  ctx.beginPath();
+  ctx.moveTo(hx - 7, by + bh); ctx.lineTo(hx + 7, by + bh); ctx.lineTo(hx, by + bh + 10);
+  ctx.closePath(); ctx.fill();
+  // letters: typed = grey, next = orange, rest = dark
+  ctx.textBaseline = "middle";
+  var cx = hx - tw / 2;
+  for (var k = 0; k < label.length; k++) {
+    var ch = label.charAt(k);
+    var wch = ctx.measureText(ch).width;
+    ctx.fillStyle = k < s.typed ? "#B0BEC5" : (k === s.typed && isTarget ? "#E65100" : "#37474F");
+    ctx.fillText(ch, cx, by + bh / 2 + 1);
+    cx += wch;
+  }
+  ctx.textBaseline = "alphabetic";
+}
+
+function drawParticles(dt) {
+  for (var i = particles.length - 1; i >= 0; i--) {
+    var p = particles[i];
+    p.life -= dt;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt;
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    if (p.star) drawStar(p.x, p.y, p.size, p.color);
+    else { ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 0.6, 0, Math.PI * 2); ctx.fill(); }
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawProjectiles(dt) {
+  for (var i = projectiles.length - 1; i >= 0; i--) {
+    var p = projectiles[i];
+    p.t += dt * 3.2;
+    if (p.t >= 1) { projectiles.splice(i, 1); continue; }
+    var x = p.x + (p.tx - p.x) * p.t;
+    var y = p.y + (p.ty - p.y) * p.t - Math.sin(p.t * Math.PI) * 30;
+    drawStar(x, y, 8, "#FFD54F");
+  }
+}
+
+// ---------- Game loop ----------
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.min(0.05, (now - lastTime) / 1000 || 0.016);
+  lastTime = now;
+
+  ctx.save();
+  if (shakeT > 0) {
+    shakeT -= dt;
+    ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
+  }
+  drawBackground();
+  drawPlayer();
+
+  if (state === "playing") {
+    spawnTimer -= dt;
+    var maxSnakes = Math.min(2 + Math.floor(level / 2), 5);
+    var alive = snakes.filter(function (s) { return !s.dead; }).length;
+    if (spawnTimer <= 0 && alive < maxSnakes) {
+      spawnSnake();
+      spawnTimer = Math.max(1.1, 2.6 - level * 0.18) * (0.7 + Math.random() * 0.6);
+    }
+    for (var i = snakes.length - 1; i >= 0; i--) {
+      var s = snakes[i];
+      if (s.dead) { snakes.splice(i, 1); continue; }
+      s.x -= s.speed * dt;
+      if (s.flash > 0) s.flash -= dt;
+      if (s.x < PLAYER_X + 30) {
+        // snake reached the player!
+        snakes.splice(i, 1);
+        lives--;
+        shakeT = 0.35;
+        beep(140, 0.25, "sawtooth");
+        if (lives <= 0) { gameOver(); }
+        updatePrompt();
+      }
+    }
+  }
+
+  var t = targetSnake();
+  for (var j = 0; j < snakes.length; j++) {
+    if (!snakes[j].dead) drawSnake(snakes[j], snakes[j] === t, now);
+  }
+  drawProjectiles(dt);
+  drawParticles(dt);
+  ctx.restore();
+
+  if (state === "playing") updateHUD();
+}
+
+// ---------- Flow ----------
+function startGame() {
+  score = 0; lives = 3; level = 1; zapped = 0; zappedThisLevel = 0;
+  snakes = []; particles = []; projectiles = [];
+  spawnTimer = 0.4; shakeT = 0;
+  state = "playing";
+  document.getElementById("startScreen").classList.add("hidden");
+  document.getElementById("overScreen").classList.add("hidden");
+  updateHUD(); updatePrompt();
+  kb.focus();
+  beep(523, 0.1, "triangle");
+}
+
+function gameOver() {
+  state = "over";
+  document.getElementById("finalScore").textContent = "You scored " + score + " points and zapped " + zapped + " snakes!";
+  document.getElementById("finalLevel").textContent = "You reached level " + level + ".";
+  var msg = level >= 6 ? "Wow, you are a typing superstar! 🌟"
+          : level >= 4 ? "Amazing typing! Keep it up! 🎉"
+          : level >= 2 ? "Great job! Practice makes perfect! 💪"
+          : "Good try! Every hero starts somewhere! 🌱";
+  document.getElementById("finalMsg").textContent = msg;
+  document.getElementById("overScreen").classList.remove("hidden");
+  document.getElementById("typePrompt").textContent = "Press Play Again or hit Enter to try again!";
+  beep(392, 0.15, "triangle");
+  setTimeout(function(){ beep(330, 0.15, "triangle"); }, 150);
+  setTimeout(function(){ beep(262, 0.3, "triangle"); }, 300);
+}
+
+document.getElementById("startBtn").addEventListener("click", startGame);
+document.getElementById("againBtn").addEventListener("click", startGame);
+
+updateHUD();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
